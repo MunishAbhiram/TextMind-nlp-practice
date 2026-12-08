@@ -136,7 +136,7 @@ def analyze_insights(text: str) -> dict:
         sentences = [text.strip()]
 
     # Lightweight built-in word scoring avoids loading an extra sentiment model.
-    positive_words = {"good","great","excellent","amazing","love","loved","happy","helpful","fast","easy","best","wonderful","enjoy","enjoyed","recommend","satisfied","成功"}
+    positive_words = {"good","great","excellent","amazing","love","loved","happy","helpful","fast","easy","best","wonderful","enjoy","enjoyed","recommend","satisfied"}
     negative_words = {"bad","terrible","awful","hate","hated","sad","angry","slow","late","unhelpful","worst","poor","disappointed","frustrated","problem","broken","fail","failed"}
     tokens_for_sentiment = [w.lower().strip(".,!?;:()[]{}\"'") for w in word_tokenize(text)]
     positive_count = sum(1 for w in tokens_for_sentiment if w in positive_words)
