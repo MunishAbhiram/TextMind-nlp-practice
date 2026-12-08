@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const API_BASE = "https://YOUR-BACKEND-URL.onrender.com"; // Replace after deploying FastAPI.
+const API_BASE = "https://textmind-api.onrender.com";
 const sample = "Natural language processing helps computers understand human language. Students are studying language models, and they are building useful applications with text data!";
 $("sourceText").addEventListener("input", () => $("charCount").textContent = `${$("sourceText").value.length} characters`);
 $("charCount").textContent = `${$("sourceText").value.length} characters`;
