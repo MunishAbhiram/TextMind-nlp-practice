@@ -4,6 +4,7 @@ import nltk
 from nltk import pos_tag, word_tokenize, sent_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import PorterStemmer, WordNetLemmatizer
+from nltk.sentiment import SentimentIntensityAnalyzer
 
 def ensure_nltk_data():
     """Download the small NLTK datasets needed by this project if absent."""
@@ -14,6 +15,7 @@ def ensure_nltk_data():
         ("corpora/wordnet", "wordnet"),
         ("corpora/omw-1.4", "omw-1.4"),
         ("taggers/averaged_perceptron_tagger_eng", "averaged_perceptron_tagger_eng"),
+        ("sentiment/vader_lexicon.zip", "vader_lexicon"),
     ]
     for path, package in resources:
         try:
@@ -120,4 +122,67 @@ def analyze_text(text: str, padding_length: int = 16) -> dict:
             "lemmatization": "Default noun lemmatization is used; POS-aware lemmatization can be added as an extension.",
             "padding": "Post-padding with 0; sequences longer than the target are truncated at the end.",
         },
+    }
+
+
+def analyze_insights(text: str) -> dict:
+    """Return a short, accessible interpretation of the text."""
+    ensure_nltk_data()
+    if not text or not text.strip():
+        raise ValueError("Text cannot be empty.")
+    if len(text) > 5000:
+        raise ValueError("Please keep the input under 5,000 characters.")
+
+    sentences = [s.strip() for s in sent_tokenize(text) if s.strip()]
+    if not sentences:
+        sentences = [text.strip()]
+
+    compound = SentimentIntensityAnalyzer().polarity_scores(text)["compound"]
+    if compound >= 0.05:
+        sentiment = "Positive"
+        explanation = "The wording is mostly positive and expresses approval, satisfaction or optimism."
+    elif compound <= -0.05:
+        sentiment = "Negative"
+        explanation = "The wording is mostly negative and expresses dissatisfaction, concern or frustration."
+    else:
+        sentiment = "Neutral"
+        explanation = "The wording is mostly factual or balanced, without a strong positive or negative feeling."
+
+    stop_words = set(stopwords.words("english"))
+    words_by_sentence = []
+    frequency = Counter()
+    for sentence in sentences:
+        words = [w.lower() for w in word_tokenize(sentence) if any(ch.isalnum() for ch in w) and w.lower() not in stop_words]
+        words_by_sentence.append(words)
+        frequency.update(words)
+    ranked = []
+    for i, words in enumerate(words_by_sentence):
+        score = sum(frequency[w] for w in words) / max(len(words), 1)
+        ranked.append((score, i))
+    selected = sorted(i for _, i in sorted(ranked, reverse=True)[:min(2, len(sentences))])
+    summary = " ".join(sentences[i] for i in selected)
+    if len(summary) > 420:
+        summary = summary[:417].rsplit(" ", 1)[0] + "..."
+
+    emotion_words = {
+        "joy or excitement": {"happy", "glad", "love", "great", "excellent", "excited", "wonderful", "delighted", "amazing"},
+        "frustration or disappointment": {"angry", "annoyed", "frustrated", "disappointed", "terrible", "awful", "late", "unhelpful"},
+        "worry or concern": {"worried", "concerned", "afraid", "anxious", "risk", "problem", "uncertain", "fear"},
+        "appreciation or gratitude": {"thanks", "thankful", "grateful", "appreciate"},
+        "sadness": {"sad", "unhappy", "upset", "sorry", "regret", "lonely"},
+    }
+    lowered = {w.lower().strip(".,!?;:") for w in word_tokenize(text)}
+    detected = [label for label, terms in emotion_words.items() if lowered & terms]
+    if detected:
+        emotional_tone = "The text may show " + ", ".join(detected[:2]) + "."
+    else:
+        emotional_tone = "The text does not contain strong emotional wording; it comes across as mostly matter-of-fact."
+
+    return {
+        "sentiment": sentiment,
+        "sentiment_explanation": explanation,
+        "summary": summary or "The text does not contain enough detail for a short summary.",
+        "emotional_tone": emotional_tone,
+        "key_points": [sentences[i] for i in selected[:3]],
+        "method_note": "Sentiment uses NLTK VADER; summary and tone clues use lightweight text analysis. Results are estimates.",
     }
