@@ -4,7 +4,6 @@ import nltk
 from nltk import pos_tag, word_tokenize, sent_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import PorterStemmer, WordNetLemmatizer
-from nltk.sentiment import SentimentIntensityAnalyzer
 
 def ensure_nltk_data():
     """Download the small NLTK datasets needed by this project if absent."""
@@ -15,7 +14,6 @@ def ensure_nltk_data():
         ("corpora/wordnet", "wordnet"),
         ("corpora/omw-1.4", "omw-1.4"),
         ("taggers/averaged_perceptron_tagger_eng", "averaged_perceptron_tagger_eng"),
-        ("sentiment/vader_lexicon.zip", "vader_lexicon"),
     ]
     for path, package in resources:
         try:
@@ -137,11 +135,26 @@ def analyze_insights(text: str) -> dict:
     if not sentences:
         sentences = [text.strip()]
 
-    compound = SentimentIntensityAnalyzer().polarity_scores(text)["compound"]
-    if compound >= 0.05:
+    # Lightweight built-in word scoring avoids loading an extra sentiment model.
+    positive_words = {"good","great","excellent","amazing","love","loved","happy","helpful","fast","easy","best","wonderful","enjoy","enjoyed","recommend","satisfied","成功"}
+    negative_words = {"bad","terrible","awful","hate","hated","sad","angry","slow","late","unhelpful","worst","poor","disappointed","frustrated","problem","broken","fail","failed"}
+    tokens_for_sentiment = [w.lower().strip(".,!?;:()[]{}\"'") for w in word_tokenize(text)]
+    positive_count = sum(1 for w in tokens_for_sentiment if w in positive_words)
+    negative_count = sum(1 for w in tokens_for_sentiment if w in negative_words)
+    # Handle simple negation (e.g. "not good") by reversing the nearby word's contribution.
+    for i, word in enumerate(tokens_for_sentiment):
+        if word in {"not", "never", "no"} and i + 1 < len(tokens_for_sentiment):
+            next_word = tokens_for_sentiment[i + 1]
+            if next_word in positive_words:
+                positive_count -= 1
+                negative_count += 1
+            elif next_word in negative_words:
+                negative_count -= 1
+                positive_count += 1
+    if positive_count > negative_count:
         sentiment = "Positive"
         explanation = "The wording is mostly positive and expresses approval, satisfaction or optimism."
-    elif compound <= -0.05:
+    elif negative_count > positive_count:
         sentiment = "Negative"
         explanation = "The wording is mostly negative and expresses dissatisfaction, concern or frustration."
     else:
@@ -184,5 +197,5 @@ def analyze_insights(text: str) -> dict:
         "summary": summary or "The text does not contain enough detail for a short summary.",
         "emotional_tone": emotional_tone,
         "key_points": [sentences[i] for i in selected[:3]],
-        "method_note": "Sentiment uses NLTK VADER; summary and tone clues use lightweight text analysis. Results are estimates.",
+        "method_note": "Sentiment uses a lightweight positive/negative word list with simple negation handling; summary and tone clues use lightweight text analysis. Results are estimates.",
     }
