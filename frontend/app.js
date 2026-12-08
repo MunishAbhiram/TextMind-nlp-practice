@@ -40,3 +40,38 @@ $("analyzeBtn").addEventListener("click", async()=>{
   }catch(err){$("status").textContent=err.message; }
   finally{btn.disabled=false;btn.querySelector("span").textContent="Run preprocessing";}
 });
+
+
+// Tab navigation
+function showTab(which){
+  const insights=which==="insights";
+  $("preprocessView").hidden=insights;
+  $("sentimentView").hidden=!insights;
+  $("preprocessTab").classList.toggle("active",!insights);
+  $("sentimentTab").classList.toggle("active",insights);
+}
+$("preprocessTab").addEventListener("click",()=>showTab("preprocess"));
+$("sentimentTab").addEventListener("click",()=>showTab("insights"));
+
+// Simple, non-technical sentiment and text insights
+const insightSample="I was really excited to try this service, but the delivery was late and customer support was unhelpful. The product itself is excellent, though, and I would consider buying it again if the service improves.";
+$("insightSampleBtn").addEventListener("click",()=>{$("insightText").value=insightSample;$("insightCharCount").textContent=insightSample.length+" characters";});
+$("insightText").addEventListener("input",()=>{$("insightCharCount").textContent=$("insightText").value.length+" characters";});
+$("insightAnalyzeBtn").addEventListener("click",async()=>{
+  const text=$("insightText").value.trim();
+  if(!text){$("insightStatus").textContent="Paste some text first.";return;}
+  const btn=$("insightAnalyzeBtn");btn.disabled=true;btn.querySelector("span").textContent="Understanding…";$("insightStatus").textContent="Reading your text…";
+  try{
+    const response=await fetch(`${API_BASE}/insights`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+    const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not analyze this text.");
+    $("sentimentLabel").textContent=data.sentiment;
+    $("sentimentLabel").className="sentiment-pill "+data.sentiment.toLowerCase();
+    $("sentimentExplanation").textContent=data.sentiment_explanation;
+    $("insightSummary").textContent=data.summary;
+    $("emotionTone").textContent=data.emotional_tone;
+    $("keyPoints").innerHTML=data.key_points.map(point=>`<li>${esc(point)}</li>`).join("");
+    $("insightResults").hidden=false;$("insightResults").scrollIntoView({behavior:"smooth",block:"start"});
+    $("insightStatus").textContent="Done — here's the plain-English explanation.";
+  }catch(err){$("insightStatus").textContent=err.message;}
+  finally{btn.disabled=false;btn.querySelector("span").textContent="Understand this text";}
+});
